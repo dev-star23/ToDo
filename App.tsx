@@ -1,26 +1,35 @@
-import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import { View, StyleSheet, SafeAreaView, ScrollView, Text, Animated, Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
+import { ConvexProvider, useQuery, useMutation } from 'convex/react';
 import { ThemeProvider, useTheme } from './theme/ThemeContext';
 import { Header } from './components/Header';
 import { TodoInput } from './components/TodoInput';
 import { TodoList } from './components/TodoList';
 import { Footer } from './components/Footer';
-import { Todo, Filter } from './types';
+import { Todo, Filter, ConvexTodo } from './types';
+import { convex } from './convexClient';
+import { api } from './convex/_generated/api';
+import { Id } from './convex/_generated/dataModel';
 
 const MainApp: React.FC = () => {
-  const [todos, setTodos] = useState<Todo[]>([
-    { id: '1', text: 'Complete online JavaScript course', completed: true },
-    { id: '2', text: 'Jog around the park 3x', completed: false },
-    { id: '3', text: '10 minutes meditation', completed: false },
-    { id: '4', text: 'Read for 1 hour', completed: false },
-    { id: '5', text: 'Pick up groceries', completed: false },
-    { id: '6', text: 'Complete Todo App on Frontend Mentor', completed: false },
-  ]);
+  const convexTodos = useQuery(api.todos.getAll) ?? [];
   const [filter, setFilter] = useState<Filter>('all');
   const { theme, isDarkMode } = useTheme();
   const fadeAnim = useRef(new Animated.Value(1)).current;
+
+  // Convert Convex todos to Todo format
+  const todos = useMemo(() => {
+    return convexTodos
+      .map((todo: ConvexTodo) => ({
+        id: todo._id,
+        text: todo.text,
+        completed: todo.completed,
+        order: todo.order,
+      }))
+      .sort((a, b) => (a.order || 0) - (b.order || 0));
+  }, [convexTodos]);
 
   useEffect(() => {
     fadeAnim.setValue(0.7);
@@ -50,62 +59,37 @@ const MainApp: React.FC = () => {
     return todos.some((todo) => todo.completed);
   }, [todos]);
 
-  const handleAddTodo = useCallback((text: string) => {
-    const newTodo: Todo = {
-      id: Date.now().toString(),
-      text,
-      completed: false,
-    };
-    setTodos((prev) => [newTodo, ...prev]);
-  }, []);
+  // Convex mutations
+  const createTodo = useMutation(api.todos.create);
+  const toggleTodo = useMutation(api.todos.toggle);
+  const deleteTodo = useMutation(api.todos.remove);
+  const clearCompletedTodos = useMutation(api.todos.clearCompleted);
+  const reorderTodos = useMutation(api.todos.reorder);
 
-  const handleToggle = useCallback((id: string) => {
-    setTodos((prev) =>
-      prev.map((todo) =>
-        todo.id === id ? { ...todo, completed: !todo.completed } : todo
-      )
-    );
-  }, []);
+  const handleAddTodo = useCallback(async (text: string) => {
+    await createTodo({ text });
+  }, [createTodo]);
 
-  const handleReorder = useCallback((reorderedTodos: Todo[]) => {
-    // If we're viewing all todos, just update the order
-    if (filter === 'all') {
-      setTodos(reorderedTodos);
-      return;
+  const handleToggle = useCallback(async (id: string) => {
+    const todo = todos.find((t) => t.id === id);
+    if (todo) {
+      await toggleTodo({ id: id as Id<"todos">, completed: !todo.completed });
     }
-    
-    // For filtered views, we need to update the order in the full todos list
-    // Get the IDs in the new order
-    const reorderedIds = reorderedTodos.map(todo => todo.id);
-    
-    // Separate todos into filtered and non-filtered
-    const filteredIds = new Set(reorderedIds);
-    const filteredTodosMap = new Map(reorderedTodos.map(todo => [todo.id, todo]));
-    const nonFilteredTodos = todos.filter(todo => !filteredIds.has(todo.id));
-    
-    // Rebuild the full list with filtered todos in their new order
-    const newTodos: Todo[] = [];
-    const allIds = new Set(todos.map(todo => todo.id));
-    
-    // Add filtered todos in their new order
-    reorderedIds.forEach(id => {
-      const todo = filteredTodosMap.get(id);
-      if (todo) newTodos.push(todo);
-    });
-    
-    // Add non-filtered todos at the end
-    newTodos.push(...nonFilteredTodos);
-    
-    setTodos(newTodos);
-  }, [filter, todos]);
+  }, [toggleTodo, todos]);
 
-  const handleDelete = useCallback((id: string) => {
-    setTodos((prev) => prev.filter((todo) => todo.id !== id));
-  }, []);
+  const handleReorder = useCallback(async (reorderedTodos: Todo[]) => {
+    // Extract the IDs in the new order
+    const todoIds = reorderedTodos.map(todo => todo.id as Id<"todos">);
+    await reorderTodos({ todoIds });
+  }, [reorderTodos]);
 
-  const handleClearCompleted = useCallback(() => {
-    setTodos((prev) => prev.filter((todo) => !todo.completed));
-  }, []);
+  const handleDelete = useCallback(async (id: string) => {
+    await deleteTodo({ id: id as Id<"todos"> });
+  }, [deleteTodo]);
+
+  const handleClearCompleted = useCallback(async () => {
+    await clearCompletedTodos({});
+  }, [clearCompletedTodos]);
 
   const content = (
     <Animated.View style={{ flex: 1, opacity: fadeAnim }}>
@@ -158,9 +142,11 @@ const MainApp: React.FC = () => {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <MainApp />
-    </ThemeProvider>
+    <ConvexProvider client={convex}>
+      <ThemeProvider>
+        <MainApp />
+      </ThemeProvider>
+    </ConvexProvider>
   );
 }
 

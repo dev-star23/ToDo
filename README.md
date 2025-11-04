@@ -10,6 +10,8 @@ A modern, cross-platform todo application built with React Native and Expo. Feat
 - 🔍 Filter todos (All, Active, Completed)
 - 🧹 Clear all completed todos
 - 📱 Cross-platform (iOS, Android, Web)
+- ⚡ Real-time sync with Convex backend
+- 🔄 CRUD operations powered by Convex
 
 ## Prerequisites
 
@@ -30,9 +32,26 @@ cd TodoApp
 npm install
 ```
 
+3. Set up Convex:
+   - Create a Convex account at [convex.dev](https://www.convex.dev) if you haven't already
+   - Run `npx convex dev` to initialize your Convex project and generate the API files
+   - This will create a `.env.local` file with your `CONVEX_URL`
+   - For Expo, you'll need to set `EXPO_PUBLIC_CONVEX_URL` in your environment or `.env.local` file
+
+4. Configure environment variables:
+   - Create a `.env.local` file (if not already created by Convex):
+   ```bash
+   EXPO_PUBLIC_CONVEX_URL=your_convex_url_here
+   ```
+
 ## Usage
 
-Start the Expo development server:
+Before running the app, make sure Convex is running:
+```bash
+npx convex dev
+```
+
+Then in another terminal, start the Expo development server:
 ```bash
 npm start
 ```
@@ -54,6 +73,7 @@ npm run web      # Start web browser
 - **React Native** 
 - **Expo** 
 - **TypeScript** 
+- **Convex** - Real-time backend and database
 - **React Native Gesture Handler** 
 - **React Native Reanimated**
 
@@ -65,5 +85,9 @@ TodoApp/
 ├── theme/          # Theme context and configuration
 ├── types/          # TypeScript type definitions
 ├── assets/         # Images and icons
+├── convex/         # Convex backend functions and schema
+│   ├── schema.ts   # Database schema definition
+│   ├── todos.ts    # CRUD operations for todos
+│   └── _generated/ # Auto-generated Convex API files
 └── App.tsx         # Main application component
 ```
