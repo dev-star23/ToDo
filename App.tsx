@@ -63,6 +63,7 @@ const MainApp: React.FC = () => {
   const createTodo = useMutation(api.todos.create);
   const toggleTodo = useMutation(api.todos.toggle);
   const deleteTodo = useMutation(api.todos.remove);
+  const updateTodo = useMutation(api.todos.updateText);
   const clearCompletedTodos = useMutation(api.todos.clearCompleted);
   const reorderTodos = useMutation(api.todos.reorder);
 
@@ -87,6 +88,10 @@ const MainApp: React.FC = () => {
     await deleteTodo({ id: id as Id<"todos"> });
   }, [deleteTodo]);
 
+  const handleUpdate = useCallback(async (id: string, text: string) => {
+    await updateTodo({ id: id as Id<"todos">, text });
+  }, [updateTodo]);
+
   const handleClearCompleted = useCallback(async () => {
     await clearCompletedTodos({});
   }, [clearCompletedTodos]);
@@ -107,6 +112,7 @@ const MainApp: React.FC = () => {
               todos={filteredTodos}
               onToggle={handleToggle}
               onDelete={handleDelete}
+              onUpdate={handleUpdate}
               onReorder={handleReorder}
             />
           )}

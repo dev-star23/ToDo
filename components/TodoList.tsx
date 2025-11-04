@@ -9,10 +9,11 @@ interface TodoListProps {
   todos: Todo[];
   onToggle: (id: string) => void;
   onDelete: (id: string) => void;
+  onUpdate: (id: string, text: string) => void;
   onReorder: (todos: Todo[]) => void;
 }
 
-export const TodoList: React.FC<TodoListProps> = ({ todos, onToggle, onDelete, onReorder }) => {
+export const TodoList: React.FC<TodoListProps> = ({ todos, onToggle, onDelete, onUpdate, onReorder }) => {
   const { theme } = useTheme();
 
   const renderItem = ({ item, drag, isActive }: RenderItemParams<Todo>) => {
@@ -24,7 +25,7 @@ export const TodoList: React.FC<TodoListProps> = ({ todos, onToggle, onDelete, o
           disabled={isActive}
           activeOpacity={1}
         >
-          <TodoItem todo={item} onToggle={onToggle} onDelete={onDelete} />
+          <TodoItem todo={item} onToggle={onToggle} onDelete={onDelete} onUpdate={onUpdate} />
         </TouchableOpacity>
       </ScaleDecorator>
     );
